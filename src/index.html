@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣山坡地查詢及水土保持平台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 14 L6 4 L9 9 L11 6 L15 14 Z' fill='%232e7d32'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#1c2b1e;--mut:#5a6b5d;--acc:#2e7d32;--acc2:#1565c0;--warn:#c62828;--yel:#ef6c00;--bd:#d8e0d8}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#1b4d2a,#2e7d32);color:#fff;padding:18px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.9;font-size:13px}
+.lang button{background:transparent;color:#fff;border:1px solid #ffffff88;border-radius:6px;padding:5px 12px;cursor:pointer}
+.lang button.on{background:#fff;color:#1b4d2a;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px 22px 0}
+nav button{border:1px solid var(--bd);background:var(--card);border-radius:999px;padding:7px 16px;cursor:pointer;font-size:14px}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{padding:16px 22px 40px;max-width:1280px;margin:auto}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;text-align:center}
+.stat b{font-size:26px;display:block;color:var(--acc)}.stat span{font-size:13px;color:var(--mut)}
+#map{height:560px;border-radius:12px;border:1px solid var(--bd);z-index:0}
+.layers{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.layers label{border:1px solid var(--bd);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;background:#fff}
+.banner{border-radius:12px;padding:14px 16px;margin-bottom:16px;font-weight:600}
+.banner.none{background:#e8f5e9;border:1px solid #a5d6a7}
+.banner.active{background:#ffebee;border:1px solid #ef9a9a}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--bd);padding:8px;text-align:left;vertical-align:top}
+th{background:#eef3ee;position:sticky;top:0}
+.tblwrap{max-height:560px;overflow:auto}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.controls input,.controls select{padding:8px 10px;border:1px solid var(--bd);border-radius:8px;font-size:14px}
+.controls button,.dl{padding:8px 14px;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:8px;cursor:pointer;text-decoration:none;font-size:14px}
+.dl{background:#fff;color:var(--acc)}
+.note{font-size:13px;color:var(--mut);line-height:1.6}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;color:#fff}
+.badge.r{background:var(--warn)}.badge.y{background:var(--yel)}.badge.g{background:var(--acc)}
+a{color:var(--acc2)}
+footer{padding:0 22px 30px;color:var(--mut);font-size:13px;max-width:1280px;margin:auto;line-height:1.7}
+@media(max-width:640px){#map{height:420px}header h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-i18n="title">台灣山坡地查詢及水土保持平台</h1>
+    <p data-i18n="subtitle">山坡地範圍 GIS 圖台・即時警戒・法規查詢・縣市申請窗口（農業部農村水保署開放資料）</p>
+  </div>
+  <div class="lang">
+    <button id="langZh" class="on">繁中</button>
+    <button id="langEn">EN</button>
+  </div>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <section id="tab-overview" class="on">
+    <div id="alertBanner" class="banner none">…</div>
+    <div class="stats" id="stats"></div>
+    <div class="card" style="margin-top:16px">
+      <h3 data-i18n="mapTitle">GIS 圖台（山坡地範圍／公告範圍／潛勢範圍）</h3>
+      <div class="layers" id="layerToggles"></div>
+      <div id="map"></div>
+      <p class="note" data-i18n="mapNote">圖層為農村水保署 GIS 向量圖磚（MVT），僅供查詢參考；山坡地範圍圖不含六都，正式認定以主管機關公告及地號查詢結果為準。地號查定分類請至行動水保服務網。</p>
+      <p><a href="https://serv.ardswc.gov.tw/B/" target="_blank" rel="noopener" data-i18n="parcelLink">行動水保服務網：山坡地範圍／特定水土保持區查定分類查詢（官方）</a>
+      · <a href="https://246.ardswc.gov.tw" target="_blank" rel="noopener" data-i18n="site246">土石流及大規模崩塌防災資訊網（官方）</a></p>
+    </div>
+  </section>
+
+  <section id="tab-alerts">
+    <div class="card">
+      <h3 data-i18n="alertsTitle">即時警戒（土石流／大規模崩塌）</h3>
+      <p class="note" data-i18n="alertsNote">黃色警戒：預測雨量大於警戒基準值；紅色警戒：實際降雨大於警戒基準值，地方政府應勸告或強制撤離。疏散避難請以官方通知為準。</p>
+      <div id="alertsBody">…</div>
+      <h4 data-i18n="eventsTitle">歷年應變小組開設紀錄</h4>
+      <div class="tblwrap"><table id="eventsTable"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-debris">
+    <div class="card">
+      <h3 data-i18n="debrisTitle">土石流潛勢溪流清單與參考雨量</h3>
+      <div class="controls">
+        <select id="debrisCounty"></select>
+        <input id="debrisQ" data-i18n-ph="searchPh" placeholder="搜尋編號／鄉鎮／村里">
+        <select id="debrisSort">
+          <option value="" data-i18n="sortDefault">預設排序</option>
+          <option value="ratio" data-i18n="sortRatio">雨量比值高至低</option>
+        </select>
+        <button id="debrisGo" data-i18n="search">查詢</button>
+        <a class="dl" href="/api/export.csv?type=debris">CSV</a>
+      </div>
+      <p class="note" id="debrisMeta"></p>
+      <div class="tblwrap"><table id="debrisTable"></table></div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="townTitle">各鄉鎮土石流警戒基準值</h3>
+      <div class="controls">
+        <input id="townQ" data-i18n-ph="searchTownPh" placeholder="搜尋縣市／鄉鎮">
+        <button id="townGo" data-i18n="search">查詢</button>
+        <a class="dl" href="/api/export.csv?type=alert-values">CSV</a>
+      </div>
+      <div class="tblwrap"><table id="townTable"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-landslide">
+    <div class="card">
+      <h3 data-i18n="landslideTitle">大規模崩塌潛勢區與警戒基準值</h3>
+      <div class="controls">
+        <input id="lsQ" data-i18n-ph="searchLsPh" placeholder="搜尋編號／名稱／縣市／鄉鎮">
+        <button id="lsGo" data-i18n="search">查詢</button>
+        <a class="dl" href="/api/export.csv?type=landslide">CSV</a>
+      </div>
+      <p class="note" id="lsMeta"></p>
+      <div class="tblwrap"><table id="lsTable"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-laws">
+    <div class="card">
+      <h3 data-i18n="lawsTitle">水土保持法規查詢</h3>
+      <div class="controls">
+        <input id="lawQ" data-i18n-ph="searchLawPh" placeholder="搜尋法規名稱／關鍵字">
+        <button id="lawGo" data-i18n="search">查詢</button>
+        <a class="dl" href="/api/export.csv?type=laws">CSV</a>
+      </div>
+      <p class="note" id="lawMeta"></p>
+      <div class="tblwrap"><table id="lawTable"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-directory">
+    <div class="card">
+      <h3 data-i18n="dirTitle">各縣市申請對應機關與聯繫方式</h3>
+      <div class="controls">
+        <input id="dirQ" data-i18n-ph="searchDirPh" placeholder="搜尋縣市／機關">
+        <button id="dirGo" data-i18n="search">查詢</button>
+        <a class="dl" href="/api/export.csv?type=directory">CSV</a>
+      </div>
+      <p class="note" id="dirMeta"></p>
+      <div class="tblwrap"><table id="dirTable"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-sources">
+    <div class="card">
+      <h3 data-i18n="sourcesTitle">資料來源與串接狀態</h3>
+      <div class="tblwrap"><table id="sourcesTable"></table></div>
+      <p class="note" data-i18n="sourcesNote">免金鑰實測可得者才串接；無法串接者誠實標示並提供官方連結，不假造資料。資料著作權歸原提供機關所有。</p>
+    </div>
+  </section>
+</main>
+<footer data-i18n="footer">創作者 HHHuang・MIT 授權・本平台僅供查詢參考，行政決策與申請認定請以主管機關最新公告為準並經專業判斷。</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
+<script>
+const I18N={
+zh:{title:"台灣山坡地查詢及水土保持平台",subtitle:"山坡地範圍 GIS 圖台・即時警戒・法規查詢・縣市申請窗口（農業部農村水保署開放資料）",
+tabs:{overview:"總覽與圖台",alerts:"即時警戒",debris:"土石流潛勢溪流",landslide:"大規模崩塌",laws:"法規查詢",directory:"縣市窗口",sources:"資料來源"},
+mapTitle:"GIS 圖台（山坡地範圍／公告範圍／潛勢範圍）",
+mapNote:"圖層為農村水保署 GIS 向量圖磚（MVT），僅供查詢參考；山坡地範圍圖不含六都，正式認定以主管機關公告及地號查詢結果為準。地號查定分類請至行動水保服務網。",
+parcelLink:"行動水保服務網：山坡地範圍／特定水土保持區查定分類查詢（官方）",site246:"土石流及大規模崩塌防災資訊網（官方）",
+alertsTitle:"即時警戒（土石流／大規模崩塌）",
+alertsNote:"黃色警戒：預測雨量大於警戒基準值；紅色警戒：實際降雨大於警戒基準值，地方政府應勸告或強制撤離。疏散避難請以官方通知為準。",
+eventsTitle:"歷年應變小組開設紀錄",
+debrisTitle:"土石流潛勢溪流清單與參考雨量",townTitle:"各鄉鎮土石流警戒基準值",
+landslideTitle:"大規模崩塌潛勢區與警戒基準值",lawsTitle:"水土保持法規查詢",
+dirTitle:"各縣市申請對應機關與聯繫方式",sourcesTitle:"資料來源與串接狀態",
+sourcesNote:"免金鑰實測可得者才串接；無法串接者誠實標示並提供官方連結，不假造資料。資料著作權歸原提供機關所有。",
+footer:"創作者 HHHuang・MIT 授權・本平台僅供查詢參考，行政決策與申請認定請以主管機關最新公告為準並經專業判斷。",
+search:"查詢",searchPh:"搜尋編號／鄉鎮／村里",searchTownPh:"搜尋縣市／鄉鎮",searchLsPh:"搜尋編號／名稱／縣市／鄉鎮",
+searchLawPh:"搜尋法規名稱／關鍵字",searchDirPh:"搜尋縣市／機關",sortDefault:"預設排序",sortRatio:"雨量比值高至低",
+allCounties:"全部縣市",loading:"載入中…",noData:"查無資料",noneAlert:"目前無土石流／大規模崩塌警戒",
+activeAlert:n=>`警戒發布中：共 ${n} 處`,red:"紅色警戒",yellow:"黃色警戒",
+statAlerts:"即時警戒處數",statDebris:"土石流潛勢溪流",statLs:"大規模崩塌潛勢區",statTowns:"警戒值鄉鎮",statEvents:"歷年應變開設",statLayers:"GIS 圖層",
+th:{level:"警戒",type:"類型",code:"編號",county:"縣市",town:"鄉鎮市區",vill:"村里",updated:"更新時間",
+debrisNo:"潛勢溪流編號",alertValue:"警戒基準值 (mm)",station:"參考雨量站",ratio:"雨量比值",
+lsNo:"潛勢區編號",name:"名稱",law:"法規名稱",category:"類別",summary:"重點摘要",link:"官方連結",
+authority:"對應機關",phone:"聯繫電話",form:"申請表格／入口",note:"備註",source:"來源",status:"串接狀態",records:"筆數",
+event:"事件",eventType:"類型",open:"開設時間",close:"解除時間"},
+debris:"土石流",landslide:"大規模崩塌",matched:(a,b)=>`符合 ${a} 筆（總計 ${b} 筆）`,
+ratioNote:"雨量比值為參考雨量站有效累積雨量相對警戒基準之比值，僅供參考；警戒發布以官方為準。"},
+en:{title:"Taiwan Hillside Land & Soil-and-Water Conservation Platform",subtitle:"Hillside GIS map, realtime alerts, laws, and county application directory (ARDSWC open data)",
+tabs:{overview:"Overview & Map",alerts:"Realtime Alerts",debris:"Debris-Flow Streams",landslide:"Large Landslides",laws:"Laws",directory:"County Directory",sources:"Data Sources"},
+mapTitle:"GIS map (hillside boundary / designated areas / hazard potential)",
+mapNote:"Layers are ARDSWC GIS vector tiles (MVT), reference only. The hillside layer excludes the six special municipalities; official designation and parcel lookup prevail.",
+parcelLink:"Mobile SWC service: hillside / designated-area parcel lookup (official)",site246:"Debris-flow & large-landslide disaster site (official)",
+alertsTitle:"Realtime alerts (debris flow / large landslide)",
+alertsNote:"Yellow: forecast rainfall exceeds the threshold. Red: observed rainfall exceeds it; local governments should advise or order evacuation. Follow official notices.",
+eventsTitle:"Historical emergency-response activations",
+debrisTitle:"Debris-flow potential streams & reference rainfall",townTitle:"Township debris-flow alert thresholds",
+landslideTitle:"Large-scale landslide potential areas & thresholds",lawsTitle:"Soil and water conservation laws",
+dirTitle:"County application authorities & contacts",sourcesTitle:"Data sources & integration status",
+sourcesNote:"Only key-free sources verified live are integrated; the rest are honestly marked with official links. Data copyright belongs to the providing agencies.",
+footer:"Creator: HHHuang. MIT License. Reference only; official announcements and professional judgement prevail.",
+search:"Search",searchPh:"Search code / township / village",searchTownPh:"Search county / township",searchLsPh:"Search code / name / county / township",
+searchLawPh:"Search law name / keyword",searchDirPh:"Search county / authority",sortDefault:"Default order",sortRatio:"Rainfall ratio, high to low",
+allCounties:"All counties",loading:"Loading...",noData:"No data",noneAlert:"No active debris-flow / large-landslide alert",
+activeAlert:n=>`Alerts in effect: ${n} area(s)`,red:"Red alert",yellow:"Yellow alert",
+statAlerts:"Active alerts",statDebris:"Debris-flow streams",statLs:"Large-landslide areas",statTowns:"Threshold townships",statEvents:"Past activations",statLayers:"GIS layers",
+th:{level:"Level",type:"Type",code:"Code",county:"County/City",town:"Township",vill:"Village",updated:"Updated",
+debrisNo:"Stream code",alertValue:"Threshold (mm)",station:"Reference rain gauge",ratio:"Rainfall ratio",
+lsNo:"Area code",name:"Name",law:"Law",category:"Category",summary:"Summary",link:"Official link",
+authority:"Authority",phone:"Phone",form:"Forms / entry",note:"Note",source:"Source",status:"Status",records:"Records",
+event:"Event",eventType:"Type",open:"Opened",close:"Closed"},
+debris:"Debris flow",landslide:"Large landslide",matched:(a,b)=>`${a} matched (of ${b})`,
+ratioNote:"Rainfall ratio = reference-gauge effective rainfall relative to the threshold; reference only, official alerts prevail."}};
+let lang=localStorage.getItem("taiwan-hillside-conservation-lang")||"zh";
+const t=()=>I18N[lang];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path){const r=await fetch(path);if(!r.ok)throw new Error(path+" "+r.status);return r.json();}
+function table(el,heads,rows){el.innerHTML="<thead><tr>"+heads.map(h=>`<th>${esc(h)}</th>`).join("")+"</tr></thead><tbody>"+
+ (rows.length?rows.map(r=>"<tr>"+r.map(c=>`<td>${c}</td>`).join("")+"</tr>").join(""):`<tr><td colspan="${heads.length}">${esc(t().noData)}</td></tr>`)+"</tbody>";}
+
+let map=null,layerDefs=[],activeLayers={};
+function initMap(){
+  map=L.map("map").setView([23.7,121.0],8);
+  L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}",{attribution:"NLSC",maxZoom:18}).addTo(map);
+  L.control.scale().addTo(map);
+}
+function toggleLayer(def,on){
+  if(on&&!activeLayers[def.id]){
+    const style={default:{fill:true,fillColor:def.color,fillOpacity:def.kind==="line"?0:0.35,color:def.color,weight:def.kind==="line"?2:1.2,opacity:0.9}};
+    activeLayers[def.id]=L.vectorGrid.protobuf(def.tile_url,{vectorTileLayerStyles:style,interactive:false,maxNativeZoom:16}).addTo(map);
+  }else if(!on&&activeLayers[def.id]){map.removeLayer(activeLayers[def.id]);delete activeLayers[def.id];}
+}
+async function loadLayers(){
+  const d=await api("/api/layers");layerDefs=d.layers;
+  const box=document.getElementById("layerToggles");box.innerHTML="";
+  const defaults=new Set(["slopeland","debris_affect","potential_landslide_affect","soil_water_conservation"]);
+  layerDefs.forEach(def=>{
+    const lab=document.createElement("label");
+    const name=lang==="zh"?def.name_zh:def.name_en;
+    lab.innerHTML=`<input type="checkbox" ${defaults.has(def.id)?"checked":""}> <span style="color:${def.color}">■</span> ${esc(name)}`;
+    lab.title=lang==="zh"?def.note_zh:def.note_en;
+    lab.querySelector("input").addEventListener("change",e=>toggleLayer(def,e.target.checked));
+    box.appendChild(lab);
+    if(defaults.has(def.id))toggleLayer(def,true);
+  });
+}
+async function loadSummary(){
+  const s=await api("/api/summary");
+  const items=[[s.alerts,t().statAlerts],[s.debris_streams,t().statDebris],[s.landslide_sites,t().statLs],
+    [s.alert_value_towns,t().statTowns],[s.events,t().statEvents],[s.layers,t().statLayers]];
+  document.getElementById("stats").innerHTML=items.map(([v,k])=>`<div class="stat"><b>${v??"—"}</b><span>${esc(k)}</span></div>`).join("");
+}
+async function loadAlerts(){
+  const d=await api("/api/alerts");
+  const banner=document.getElementById("alertBanner");
+  if(d.none){banner.className="banner none";banner.textContent="✓ "+t().noneAlert;}
+  else{banner.className="banner active";banner.textContent="⚠ "+t().activeAlert(d.count)+` (${t().red} ${d.red} / ${t().yellow} ${d.yellow})`;}
+  const th=t().th;
+  if(d.none){document.getElementById("alertsBody").innerHTML=`<p><span class="badge g">${esc(t().noneAlert)}</span></p>`;}
+  else{
+    const el=document.createElement("table");
+    table(el,[th.level,th.type,th.code,th.county,th.town,th.vill,th.updated],d.alerts.map(a=>[
+      `<span class="badge ${esc(a.level)}">${esc(lang==="zh"?a.level_zh:a.level_en)}</span>`,
+      esc(a.type==="L"?t().landslide:t().debris),esc(a.debris_no||a.landslide_id||""),
+      esc(lang==="zh"?a.county_zh:(a.county_en||a.county_zh)),esc(a.town),esc(a.vill||""),esc(a.updated||"")]));
+    document.getElementById("alertsBody").replaceChildren(el);
+  }
+  const ev=await api("/api/events?limit=30");
+  table(document.getElementById("eventsTable"),[th.event,th.eventType,th.open,th.close],
+    ev.rows.map(r=>[esc(r.name),esc(r.type),esc(r.open_time),esc(r.close_time)]));
+}
+async function loadDebris(){
+  const county=document.getElementById("debrisCounty").value;
+  const q=document.getElementById("debrisQ").value.trim();
+  const sort=document.getElementById("debrisSort").value;
+  const d=await api(`/api/debris?limit=300&county=${encodeURIComponent(county)}&q=${encodeURIComponent(q)}&sort=${encodeURIComponent(sort)}`);
+  document.getElementById("debrisMeta").textContent=t().matched(d.matched,d.total)+" · "+t().ratioNote;
+  const sel=document.getElementById("debrisCounty");
+  if(sel.options.length<=1){
+    sel.innerHTML=`<option value="">${esc(t().allCounties)}</option>`+d.counties.map(c=>
+      `<option value="${esc(c.county_zh)}">${esc(lang==="zh"?c.county_zh:c.county_en)} (${c.count})</option>`).join("");
+    sel.value=county;
+  }
+  const th=t().th;
+  table(document.getElementById("debrisTable"),[th.debrisNo,th.county,th.town,th.vill,th.alertValue,th.station+" 1",th.ratio+" 1",th.station+" 2",th.ratio+" 2"],
+    d.rows.map(r=>[esc(r.debris_no),esc(lang==="zh"?r.county_zh:(r.county_en||r.county_zh)),esc(r.town),esc(r.vill),
+      esc(r.alert_value_mm),esc(r.station1),esc(r.ratio1??""),esc(r.station2),esc(r.ratio2??"")]));
+}
+async function loadTowns(){
+  const q=document.getElementById("townQ").value.trim();
+  const d=await api(`/api/alert-values?limit=300&q=${encodeURIComponent(q)}`);
+  const th=t().th;
+  table(document.getElementById("townTable"),[th.county,th.town,th.alertValue],
+    d.rows.map(r=>[esc(lang==="zh"?r.county_zh:(r.county_en||r.county_zh)),esc(r.town),esc(r.alert_value_mm)]));
+}
+async function loadLandslide(){
+  const q=document.getElementById("lsQ").value.trim();
+  const d=await api(`/api/landslide?limit=300&q=${encodeURIComponent(q)}`);
+  document.getElementById("lsMeta").textContent=t().matched(d.matched,d.total);
+  const th=t().th;
+  table(document.getElementById("lsTable"),[th.lsNo,th.name,th.county,th.town,th.alertValue],
+    d.rows.map(r=>[esc(r.ls_no),esc(r.name),esc(lang==="zh"?r.county_zh:(r.county_en||r.county_zh)),esc(r.town),esc(r.alert_value_mm)]));
+}
+async function loadLaws(){
+  const q=document.getElementById("lawQ").value.trim();
+  const d=await api(`/api/laws?q=${encodeURIComponent(q)}`);
+  document.getElementById("lawMeta").textContent=lang==="zh"?d.note_zh:d.note_en;
+  const th=t().th;
+  table(document.getElementById("lawTable"),[th.law,th.category,th.summary,th.link],
+    d.rows.map(r=>[esc(lang==="zh"?r.name_zh:r.name_en),esc(lang==="zh"?r.category_zh:r.category_en),
+      esc(lang==="zh"?r.summary_zh:r.summary_en),`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(th.link)}</a>`]));
+}
+async function loadDirectory(){
+  const q=document.getElementById("dirQ").value.trim();
+  const d=await api(`/api/directory?q=${encodeURIComponent(q)}`);
+  document.getElementById("dirMeta").textContent=lang==="zh"?d.note_zh:d.note_en;
+  const th=t().th;
+  table(document.getElementById("dirTable"),[th.county,th.authority,th.phone,th.form,th.note],
+    d.rows.map(r=>[esc(lang==="zh"?r.county_zh:r.county_en),esc(lang==="zh"?r.authority_zh:r.authority_en),esc(r.phone),
+      r.form_url?`<a href="${esc(r.form_url)}" target="_blank" rel="noopener">${esc(lang==="zh"?r.form_label_zh:r.form_label_en)}</a>`:esc(lang==="zh"?r.form_label_zh:r.form_label_en),
+      esc(lang==="zh"?r.note_zh:r.note_en)]));
+}
+async function loadSources(){
+  const d=await api("/api/sources");const th=t().th;
+  table(document.getElementById("sourcesTable"),[th.source,th.status,th.records,"API"],
+    d.sources.map(s=>[esc(lang==="zh"?s.name_zh:s.name_en),esc(s.status),esc(s.records??"—"),esc(s.api||"—")]));
+}
+function applyLang(){
+  document.documentElement.lang=lang==="zh"?"zh-Hant":"en";
+  document.title=t().title;
+  document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t()[el.dataset.i18n];});
+  document.querySelectorAll("[data-i18n-ph]").forEach(el=>{el.placeholder=t()[el.dataset.i18nPh];});
+  document.getElementById("langZh").textContent=lang==="zh"?"繁中":"ZH";
+  document.getElementById("langZh").classList.toggle("on",lang==="zh");
+  document.getElementById("langEn").classList.toggle("on",lang==="en");
+  const nav=document.getElementById("tabs");const cur=nav.querySelector("button.on")?.dataset.tab||"overview";
+  nav.innerHTML=Object.entries(t().tabs).map(([k,v])=>`<button data-tab="${k}" class="${k===cur?"on":""}">${esc(v)}</button>`).join("");
+  nav.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    nav.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    document.querySelectorAll("main section").forEach(s=>s.classList.toggle("on",s.id==="tab-"+b.dataset.tab));
+    if(b.dataset.tab==="overview"&&map)setTimeout(()=>map.invalidateSize(),50);
+  }));
+  document.getElementById("debrisCounty").innerHTML="";
+}
+async function refreshAll(){
+  applyLang();
+  for(const id of Object.keys(activeLayers)){map.removeLayer(activeLayers[id]);delete activeLayers[id];}
+  await Promise.allSettled([loadSummary(),loadAlerts(),loadLayers(),loadDebris(),loadTowns(),loadLandslide(),loadLaws(),loadDirectory(),loadSources()]);
+}
+document.getElementById("langZh").addEventListener("click",()=>{lang="zh";localStorage.setItem("taiwan-hillside-conservation-lang",lang);refreshAll();});
+document.getElementById("langEn").addEventListener("click",()=>{lang="en";localStorage.setItem("taiwan-hillside-conservation-lang",lang);refreshAll();});
+document.getElementById("debrisGo").addEventListener("click",loadDebris);
+document.getElementById("townGo").addEventListener("click",loadTowns);
+document.getElementById("lsGo").addEventListener("click",loadLandslide);
+document.getElementById("lawGo").addEventListener("click",loadLaws);
+document.getElementById("dirGo").addEventListener("click",loadDirectory);
+initMap();refreshAll();
+</script>
+</body>
+</html>
