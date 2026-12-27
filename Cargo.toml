@@ -1,6 +1,6 @@
 [package]
 name = "taiwan-hillside-conservation"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "台灣山坡地查詢及水土保持平台 / Taiwan hillside land & soil-and-water conservation platform: GIS hillside/debris-flow/large-landslide layers, realtime alerts, laws, county application directory (Rust axum, bilingual zh-TW/EN)"
 license = "MIT"

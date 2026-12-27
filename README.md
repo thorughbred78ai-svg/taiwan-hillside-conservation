@@ -173,3 +173,8 @@ Binds `127.0.0.1:8923` only, exits after 600 s idle (`IDLE_TIMEOUT_SECS`, 0 disa
 ### License & data copyright
 
 Code: MIT (HHHuang). Upstream data copyright belongs to ARDSWC and the county/city governments. Reference only; official announcements and professional judgement prevail.
+
+## 地圖引擎 / Map engine
+
+- 繁體中文：互動地圖使用 MapLibre GL JS 4.7.1 與 OpenFreeMap 向量圖磚（OpenStreetMap 資料）；NLSC 臺灣通用電子地圖與 WMS 疊圖仍可切換。縮放、拖曳、popup 與搜尋行為維持不變；無資料或無法判讀時不標示安全。
+- English: Interactive maps use MapLibre GL JS 4.7.1 with OpenFreeMap vector tiles (OpenStreetMap data); NLSC e-Map raster and WMS overlays remain switchable. Zoom, pan, popups and search are preserved; missing or cannot-judge data is never shown as safe.
