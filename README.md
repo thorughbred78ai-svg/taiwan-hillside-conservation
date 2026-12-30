@@ -184,3 +184,11 @@ Code: MIT (HHHuang). Upstream data copyright belongs to ARDSWC and the county/ci
 By default the server binds `127.0.0.1` on its default port. Set `PORT` to change the port, or `BIND_ADDR=host:port` to override the full bind address (e.g. `BIND_ADDR=127.0.0.1:9000`). If the address is already in use, the program prints an error and exits non-zero. Binding a non-loopback address exposes the service to your network — do so only intentionally.
 
 預設綁定 `127.0.0.1` 與預設埠。可用 `PORT` 改埠，或以 `BIND_ADDR=host:port` 覆寫完整綁定位址（例如 `BIND_ADDR=127.0.0.1:9000`）。位址已被占用時，程式會印出錯誤並以非零狀態退出。綁定非 loopback 位址會將服務暴露於網路，請僅在有意為之時使用。
+
+## STAC 目錄 / STAC catalog
+
+- `GET /stac` — STAC 1.0.0 Catalog（core + collections，不宣稱 item-search）
+- `GET /stac/collections`、`GET /stac/collections/{id}`、`GET /stac/collections/{id}/items`
+- Collections：9 個 GIS MVT 圖層（山坡地範圍、土石流潛勢溪流/影響範圍/集水區、大規模崩塌潛勢區/影響範圍、特定水土保持區、全臺崩塌地、子集水區）＋土石流警戒、參考雨量、應變事件。時間範圍上游未知，標 `cannot_judge`、item `datetime: null`，不假造、不代表安全。空間範圍為台灣概略目錄範圍，非資料精度邊界。
+
+STAC 1.0.0 catalog (core + collections only, no item-search claim) over the 9 GIS MVT layers plus alerts, reference rainfall and response events. Unknown temporal extent is `cannot_judge` with `datetime: null` — never fabricated, never means safe; spatial extent is the approximate Taiwan catalog extent.

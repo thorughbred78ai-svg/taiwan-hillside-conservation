@@ -23,10 +23,10 @@
 // 警戒快取 5 分鐘、清單快取 6 小時，抓取失敗回舊快取並標 stale。
 
 #[cfg(feature = "mimalloc")]
-#[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+service_core::define_global_allocator!();
 
 mod data;
+mod stac;
 
 use axum::{
     extract::{Query, State},
@@ -519,11 +519,7 @@ struct ExportQuery {
 }
 
 fn csv_escape(s: &str) -> String {
-    if s.contains([',', '"', '\n']) {
-        format!("\"{}\"", s.replace('"', "\"\""))
-    } else {
-        s.to_string()
-    }
+    tw_data_utils::csv_escape(s)
 }
 
 fn to_csv(header: &[&str], rows: &[Vec<String>], note: &str) -> String {
@@ -717,61 +713,6 @@ async fn health() -> impl IntoResponse {
 
 // ---------- idle exit / socket activation ----------
 
-static LAST_ACTIVITY: Mutex<Option<Instant>> = Mutex::new(None);
-
-async fn track_activity(
-    req: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> Response {
-    *LAST_ACTIVITY.lock().unwrap() = Some(Instant::now());
-    next.run(req).await
-}
-
-fn spawn_idle_exit() {
-    let timeout: u64 = std::env::var("IDLE_TIMEOUT_SECS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(600);
-    if timeout == 0 {
-        return;
-    }
-    *LAST_ACTIVITY.lock().unwrap() = Some(Instant::now());
-    tokio::spawn(async move {
-        loop {
-            tokio::time::sleep(Duration::from_secs(10)).await;
-            let idle = LAST_ACTIVITY
-                .lock()
-                .unwrap()
-                .map(|t| t.elapsed().as_secs())
-                .unwrap_or(0);
-            if idle >= timeout {
-                println!("idle {idle}s >= {timeout}s, exiting");
-                std::process::exit(0);
-            }
-        }
-    });
-}
-
-async fn make_listener(addr: &str) -> std::io::Result<tokio::net::TcpListener> {
-    let listen_fds: i32 = std::env::var("LISTEN_FDS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    #[cfg(unix)]
-    return if listen_fds >= 1 {
-        use std::os::unix::io::FromRawFd;
-        let std_listener = unsafe { std::net::TcpListener::from_raw_fd(3) };
-        std_listener.set_nonblocking(true)?;
-        tokio::net::TcpListener::from_std(std_listener)
-    } else {
-        tokio::net::TcpListener::bind(&addr).await
-    };
-    #[cfg(not(unix))]
-    {
-        let _ = listen_fds;
-        tokio::net::TcpListener::bind(&addr).await
-    }
-}
 
 #[tokio::main]
 async fn main() {
@@ -792,20 +733,28 @@ async fn main() {
         .route("/api/laws", get(laws_api))
         .route("/api/layers", get(layers_api))
         .route("/api/export.csv", get(export_csv))
+        .route("/stac", get(stac::stac_root))
+        .route("/stac/collections", get(stac::stac_collections))
+        .route("/stac/collections/{id}", get(stac::stac_collection))
+        .route("/stac/collections/{id}/items", get(stac::stac_items))
         .with_state(app_state)
-        .layer(axum::middleware::from_fn(track_activity));
+        ;
     let port: u16 = std::env::var("PORT")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8923);
-    let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
+    let addr = service_core::resolve_bind(std::env::var("BIND_ADDR").ok().as_deref(), None, port);
     println!("taiwan-hillside-conservation listening on http://{addr}");
-    let listener = match make_listener(&addr).await {
+    let listener = match service_core::runtime::make_listener(&addr).await {
         Ok(v) => v,
         Err(e) => { eprintln!("error: cannot bind {addr}: {e} (address already in use or invalid; set PORT or BIND_ADDR to a free address)"); std::process::exit(1); }
     };
-    spawn_idle_exit();
-    if let Err(e) = axum::serve(listener, app).await { eprintln!("error: server failed: {e}"); std::process::exit(1); }
+    let activity = std::sync::Arc::new(service_core::Activity::new());
+    let idle_secs = service_core::idle_secs_from_env();
+    let app = service_core::runtime::with_activity_tracking(app, activity.clone());
+    if let Err(e) = axum::serve(listener, app)
+        .with_graceful_shutdown(service_core::runtime::shutdown_signal(activity, idle_secs))
+        .await { eprintln!("error: server failed: {e }"); std::process::exit(1); }
 }
 
 #[cfg(test)]
