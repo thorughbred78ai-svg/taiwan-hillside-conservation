@@ -192,3 +192,10 @@ By default the server binds `127.0.0.1` on its default port. Set `PORT` to chang
 - Collections：9 個 GIS MVT 圖層（山坡地範圍、土石流潛勢溪流/影響範圍/集水區、大規模崩塌潛勢區/影響範圍、特定水土保持區、全臺崩塌地、子集水區）＋土石流警戒、參考雨量、應變事件。時間範圍上游未知，標 `cannot_judge`、item `datetime: null`，不假造、不代表安全。空間範圍為台灣概略目錄範圍，非資料精度邊界。
 
 STAC 1.0.0 catalog (core + collections only, no item-search claim) over the 9 GIS MVT layers plus alerts, reference rainfall and response events. Unknown temporal extent is `cannot_judge` with `datetime: null` — never fabricated, never means safe; spatial extent is the approximate Taiwan catalog extent.
+
+---
+
+## Offline behaviour / 離線行為
+
+- 繁體中文：本機服務可離線啟動，但前端 CDN 資源與地圖圖磚需連網，離線時地圖可能空白、部分前端功能不可用；上游即時資料亦需連線至官方來源，斷網或來源失敗時資料無法更新、可能缺漏或過期，不得視為即時狀態或安全結論（無法判讀不等於安全）。本套未提供 service worker 離線快取。
+- English: The local service starts offline, but CDN assets and map tiles need connectivity, so offline the map may be blank and some front-end features unavailable; upstream realtime data also requires reaching the official sources, and when the network or a source fails the data cannot update and may be missing or stale — never treat it as live state or a safety conclusion (cannot-judge is not safe). No service-worker offline cache is provided.
