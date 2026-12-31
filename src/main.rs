@@ -26,6 +26,7 @@
 service_core::define_global_allocator!();
 
 mod ai_feature;
+mod evacuation;
 mod ai_status;
 #[allow(dead_code)]
 mod pmtiles;
@@ -783,6 +784,7 @@ async fn main() {
         .route("/api/ai/task", axum::routing::post(ai_task_h))
         .route("/api/evidence", axum::routing::get(evidence_h))
         .route("/api/pmtiles", axum::routing::get(pmtiles_info_h))
+        .route("/api/evacuation/plan", axum::routing::post(evacuation::api_evac))
         .route("/api/health", get(health))
         .route("/api/sources", get(sources))
         .route("/api/summary", get(summary_api))
