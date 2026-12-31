@@ -54,7 +54,7 @@
 ```bash
 curl http://127.0.0.1:8923/api/health
 curl http://127.0.0.1:8923/api/alerts
-curl "http://127.0.0.1:8923/api/debris?county=桃園市&sort=ratio&limit=20"
+curl "http://127.0.0.1:8923/api/debris?county=<縣市名稱>&sort=ratio&limit=20"
 curl "http://127.0.0.1:8923/api/directory?q=桃園"
 ```
 
