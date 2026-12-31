@@ -10,6 +10,8 @@ Format: Keep a Changelog; versioning: SemVer.
 
 ## Unreleased
 
+- Six-language UI fix (hh-i18n-v2): unified zh-TW/en/ja/ko/fr/de switcher translating visible UI text; untranslated proper nouns/upstream data may remain original or English, cannot_judge never means safe.
+
 - docs: demo/screenshot/docs entry strengthening (DEMO guide, refreshed screenshot).
 
 - Added evacuation plan API (risk heuristic/routes/safe zones).
